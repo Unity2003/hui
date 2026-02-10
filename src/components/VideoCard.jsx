@@ -11,7 +11,7 @@ import {
     ActivityIndicator,
 } from 'react-native';
 import { Video, ResizeMode } from 'expo-av';
-import { Ionicons, FontAwesome, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons, FontAwesome } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { formatCount } from '../data';
 
@@ -288,18 +288,14 @@ const styles = StyleSheet.create({
     },
     heartCenter: {
         position: 'absolute',
-        top: '50%',
-        left: '50%',
-        marginLeft: -50,
-        marginTop: -50,
+        top: SCREEN_HEIGHT / 2 - 50,
+        left: SCREEN_WIDTH / 2 - 50,
         zIndex: 10,
     },
     pauseIcon: {
         position: 'absolute',
-        top: '50%',
-        left: '50%',
-        marginLeft: -30,
-        marginTop: -30,
+        top: SCREEN_HEIGHT / 2 - 30,
+        left: SCREEN_WIDTH / 2 - 30,
         zIndex: 10,
     },
     bottomGradient: {

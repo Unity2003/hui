@@ -256,13 +256,14 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         marginTop: 6,
-        gap: 16,
     },
     commentTime: {
         color: '#666',
         fontSize: 12,
     },
-    replyBtn: {},
+    replyBtn: {
+        marginLeft: 16,
+    },
     replyText: {
         color: '#666',
         fontSize: 12,
