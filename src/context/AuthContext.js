@@ -3,9 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const AuthContext = createContext(null);
 
-// Change this to your server URL — use your PC's local IP for device testing
-// For APK: change to your deployed server URL (e.g. Render.com)
-const API_URL = 'https://tiktok-clone-server.onrender.com/api';
+// ═══════════════════════════════════════════
+// Change this URL to match your server:
+//   - Local dev:  http://YOUR_PC_IP:3000/api
+//   - Deployed:   https://your-app.onrender.com/api
+// ═══════════════════════════════════════════
+const API_URL = 'https://tiktok-server-jpnx.onrender.com/api';
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
@@ -31,24 +34,40 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
+    // ─── Core API request function ───────────
     const request = async (endpoint, options = {}) => {
         const headers = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
+        let res;
         try {
-            const res = await fetch(`${API_URL}${endpoint}`, {
+            res = await fetch(`${API_URL}${endpoint}`, {
                 ...options,
                 headers: { ...headers, ...options.headers },
             });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Request failed');
-            return data;
-        } catch (err) {
-            // If network error, throw it so components can fallback to local data
-            throw err;
+        } catch (networkErr) {
+            // Network error (no internet, server unreachable, DNS failure, etc.)
+            throw new Error('لا يوجد اتصال بالسيرفر. تأكد من تشغيل السيرفر والاتصال بالإنترنت.');
         }
+
+        // Try to parse JSON safely
+        let data;
+        try {
+            const text = await res.text();
+            data = JSON.parse(text);
+        } catch (parseErr) {
+            // Server returned non-JSON (HTML error page, plain text, etc.)
+            throw new Error('السيرفر أرجع رد غير صالح. تأكد من رابط السيرفر.');
+        }
+
+        if (!res.ok) {
+            throw new Error(data.error || `خطأ من السيرفر (${res.status})`);
+        }
+
+        return data;
     };
 
+    // ─── Login ───────────────────────────────
     const login = async (username, password) => {
         const data = await request('/auth/login', {
             method: 'POST',
@@ -61,6 +80,7 @@ export const AuthProvider = ({ children }) => {
         return data;
     };
 
+    // ─── Register ────────────────────────────
     const register = async (username, displayName, password, email) => {
         const data = await request('/auth/register', {
             method: 'POST',
@@ -78,6 +98,7 @@ export const AuthProvider = ({ children }) => {
         return data;
     };
 
+    // ─── Logout ──────────────────────────────
     const logout = async () => {
         setToken(null);
         setUser(null);
@@ -85,9 +106,14 @@ export const AuthProvider = ({ children }) => {
         await AsyncStorage.removeItem('auth_user');
     };
 
+    // ─── API helper object ───────────────────
     const api = {
         get: (endpoint) => request(endpoint),
-        post: (endpoint, body) => request(endpoint, { method: 'POST', body: JSON.stringify(body) }),
+        post: (endpoint, body) =>
+            request(endpoint, {
+                method: 'POST',
+                body: body ? JSON.stringify(body) : undefined,
+            }),
         delete: (endpoint) => request(endpoint, { method: 'DELETE' }),
         uploadVideo: async (fileUri, description, music) => {
             const formData = new FormData();
@@ -96,18 +122,31 @@ export const AuthProvider = ({ children }) => {
                 type: 'video/mp4',
                 name: 'upload.mp4',
             });
-            formData.append('description', description);
+            formData.append('description', description || '');
             formData.append('music', music || '♫ Original Sound');
 
-            const res = await fetch(`${API_URL}/videos/upload`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                },
-                body: formData,
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Upload failed');
+            let res;
+            try {
+                res = await fetch(`${API_URL}/videos/upload`, {
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                    body: formData,
+                });
+            } catch (networkErr) {
+                throw new Error('فشل الاتصال بالسيرفر أثناء رفع الفيديو');
+            }
+
+            let data;
+            try {
+                const text = await res.text();
+                data = JSON.parse(text);
+            } catch (parseErr) {
+                throw new Error('السيرفر أرجع رد غير صالح أثناء رفع الفيديو');
+            }
+
+            if (!res.ok) throw new Error(data.error || 'فشل رفع الفيديو');
             return data;
         },
     };
