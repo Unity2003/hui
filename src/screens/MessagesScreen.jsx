@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
     View,
     Text,
@@ -11,75 +11,107 @@ import {
     Dimensions,
     KeyboardAvoidingView,
     Platform,
+    ActivityIndicator,
+    Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../context/AuthContext';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-const CONVERSATIONS = [
+// Fallback dummy conversations when API is unavailable
+const FALLBACK_CONVERSATIONS = [
     {
-        id: '1',
-        user: { name: 'أحمد', username: 'ahmed_gamer', avatar: 'https://i.pravatar.cc/150?img=11', verified: true, online: true },
+        id: 'local_1',
+        user: { id: 'u1', name: 'أحمد', username: 'ahmed_gamer', avatar: 'https://i.pravatar.cc/150?img=11', verified: true, online: true },
         lastMessage: 'هلا! شفت الفيديو الجديد؟ 🔥',
         time: '2د',
         unread: 2,
     },
     {
-        id: '2',
-        user: { name: 'سارة', username: 'sara_lifestyle', avatar: 'https://i.pravatar.cc/150?img=5', verified: true, online: false },
+        id: 'local_2',
+        user: { id: 'u2', name: 'سارة', username: 'sara_lifestyle', avatar: 'https://i.pravatar.cc/150?img=5', verified: true, online: false },
         lastMessage: 'شكراً على المتابعة! ❤️',
         time: '15د',
         unread: 0,
     },
     {
-        id: '3',
-        user: { name: 'خالد الطباخ', username: 'chef_khalid', avatar: 'https://i.pravatar.cc/150?img=12', verified: false, online: true },
+        id: 'local_3',
+        user: { id: 'u3', name: 'خالد الطباخ', username: 'chef_khalid', avatar: 'https://i.pravatar.cc/150?img=12', verified: false, online: true },
         lastMessage: 'الوصفة جاهزة بأرسلها لك',
         time: '1س',
         unread: 1,
     },
     {
-        id: '4',
-        user: { name: 'نورة', username: 'travel_nora', avatar: 'https://i.pravatar.cc/150?img=9', verified: true, online: false },
+        id: 'local_4',
+        user: { id: 'u4', name: 'نورة', username: 'travel_nora', avatar: 'https://i.pravatar.cc/150?img=9', verified: true, online: false },
         lastMessage: 'وين هالمكان بالضبط؟!',
         time: '3س',
         unread: 0,
     },
     {
-        id: '5',
-        user: { name: 'عمر الكوميدي', username: 'funny_omar', avatar: 'https://i.pravatar.cc/150?img=15', verified: false, online: false },
+        id: 'local_5',
+        user: { id: 'u5', name: 'عمر الكوميدي', username: 'funny_omar', avatar: 'https://i.pravatar.cc/150?img=15', verified: false, online: false },
         lastMessage: '😂😂😂 مرة حلوة',
         time: '1ي',
         unread: 0,
     },
 ];
 
-const SAMPLE_MESSAGES = [
-    { id: '1', text: 'هلا وغلا! 👋', sender: 'other', time: '10:30 ص' },
-    { id: '2', text: 'هلا! كيفك؟', sender: 'me', time: '10:31 ص' },
-    { id: '3', text: 'الحمدلله تمام، شفت فيديوك الجديد مرة حلو 🔥', sender: 'other', time: '10:32 ص' },
-    { id: '4', text: 'شكراً يا قلبي! الله يسعدك ❤️', sender: 'me', time: '10:33 ص' },
-    { id: '5', text: 'سو كولاب معي؟', sender: 'other', time: '10:35 ص' },
-    { id: '6', text: 'أكيد! متى تبي؟', sender: 'me', time: '10:36 ص' },
-    { id: '7', text: 'يوم الخميس الجاي وش رأيك؟', sender: 'other', time: '10:37 ص' },
-    { id: '8', text: 'تمام موافق 👍', sender: 'me', time: '10:38 ص' },
-];
-
-// Chat View Component
-const ChatView = ({ conversation, onBack }) => {
-    const [messages, setMessages] = useState(SAMPLE_MESSAGES);
+// ─── Chat View ───────────────────────────
+const ChatView = ({ conversation, onBack, api }) => {
+    const [messages, setMessages] = useState([]);
     const [newMessage, setNewMessage] = useState('');
+    const [loading, setLoading] = useState(true);
 
-    const handleSend = () => {
+    useEffect(() => {
+        loadMessages();
+    }, []);
+
+    const loadMessages = async () => {
+        setLoading(true);
+        try {
+            const data = await api.get(`/messages/${conversation.id}`);
+            if (data.messages) {
+                setMessages(data.messages);
+            }
+        } catch (err) {
+            console.log('Load messages fallback:', err.message);
+            // Fallback to demo messages
+            setMessages([
+                { id: '1', text: 'هلا وغلا! 👋', sender: 'other', time: '10:30 ص' },
+                { id: '2', text: 'هلا! كيفك؟', sender: 'me', time: '10:31 ص' },
+                { id: '3', text: 'الحمدلله تمام، شفت فيديوك الجديد مرة حلو 🔥', sender: 'other', time: '10:32 ص' },
+                { id: '4', text: 'شكراً يا قلبي! الله يسعدك ❤️', sender: 'me', time: '10:33 ص' },
+            ]);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleSend = async () => {
         if (!newMessage.trim()) return;
-        const msg = {
-            id: 'm_' + Date.now(),
+        const tempMsg = {
+            id: 'temp_' + Date.now(),
             text: newMessage.trim(),
             sender: 'me',
             time: new Date().toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' }),
         };
-        setMessages((prev) => [...prev, msg]);
+
+        // Optimistic update
+        setMessages(prev => [...prev, tempMsg]);
+        const msgText = newMessage.trim();
         setNewMessage('');
+
+        try {
+            const data = await api.post(`/messages/${conversation.id}`, { text: msgText });
+            if (data.message) {
+                setMessages(prev => prev.map(m => m.id === tempMsg.id ? data.message : m));
+            }
+        } catch (err) {
+            console.log('Send message locally:', err.message);
+            // Message stays in local state even if API fails
+        }
     };
 
     const renderMessage = ({ item }) => (
@@ -123,15 +155,20 @@ const ChatView = ({ conversation, onBack }) => {
             </View>
 
             {/* Messages */}
-            <FlatList
-                data={messages}
-                renderItem={renderMessage}
-                keyExtractor={(item) => item.id}
-                style={styles.messagesList}
-                contentContainerStyle={styles.messagesContent}
-                showsVerticalScrollIndicator={false}
-                inverted={false}
-            />
+            {loading ? (
+                <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="large" color="#FE2C55" />
+                </View>
+            ) : (
+                <FlatList
+                    data={messages}
+                    renderItem={renderMessage}
+                    keyExtractor={(item) => item.id}
+                    style={styles.messagesList}
+                    contentContainerStyle={styles.messagesContent}
+                    showsVerticalScrollIndicator={false}
+                />
+            )}
 
             {/* Input */}
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -163,12 +200,50 @@ const ChatView = ({ conversation, onBack }) => {
     );
 };
 
-// Main Messages Screen
+// ─── Main Messages Screen ────────────────
 const MessagesScreen = () => {
+    const { api } = useAuth();
     const [activeChat, setActiveChat] = useState(null);
+    const [conversations, setConversations] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        loadConversations();
+    }, []);
+
+    // Also reload when coming back from chat
+    useEffect(() => {
+        if (!activeChat) loadConversations();
+    }, [activeChat]);
+
+    const loadConversations = async () => {
+        try {
+            const data = await api.get('/messages/conversations');
+            if (data.conversations && data.conversations.length > 0) {
+                setConversations(data.conversations);
+            } else {
+                setConversations(FALLBACK_CONVERSATIONS);
+            }
+        } catch (err) {
+            console.log('Conversations fallback:', err.message);
+            setConversations(FALLBACK_CONVERSATIONS);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const startConversation = async (targetUserId) => {
+        try {
+            const data = await api.post('/messages/conversations', { targetUserId });
+            return data.conversationId;
+        } catch (err) {
+            console.log('Start conversation error:', err.message);
+            return null;
+        }
+    };
 
     if (activeChat) {
-        return <ChatView conversation={activeChat} onBack={() => setActiveChat(null)} />;
+        return <ChatView conversation={activeChat} onBack={() => setActiveChat(null)} api={api} />;
     }
 
     const renderConversation = ({ item }) => (
@@ -220,13 +295,26 @@ const MessagesScreen = () => {
                 />
             </View>
 
-            <FlatList
-                data={CONVERSATIONS}
-                renderItem={renderConversation}
-                keyExtractor={(item) => item.id}
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.listContent}
-            />
+            {loading ? (
+                <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="large" color="#FE2C55" />
+                </View>
+            ) : (
+                <FlatList
+                    data={conversations}
+                    renderItem={renderConversation}
+                    keyExtractor={(item) => item.id}
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.listContent}
+                    ListEmptyComponent={
+                        <View style={styles.emptyContainer}>
+                            <Ionicons name="chatbubbles-outline" size={48} color="#555" />
+                            <Text style={styles.emptyText}>لا يوجد محادثات بعد</Text>
+                            <Text style={styles.emptySubtext}>ابدأ محادثة مع أي مستخدم!</Text>
+                        </View>
+                    }
+                />
+            )}
         </View>
     );
 };
@@ -238,6 +326,10 @@ const styles = StyleSheet.create({
     searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#111', marginHorizontal: 16, marginBottom: 12, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
     searchInput: { flex: 1, color: '#fff', fontSize: 14, marginLeft: 8 },
     listContent: { paddingBottom: 100 },
+    loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingTop: 80 },
+    emptyText: { color: '#888', fontSize: 16, marginTop: 12 },
+    emptySubtext: { color: '#555', fontSize: 13, marginTop: 4 },
     // Conversation List
     convItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: '#1a1a1a' },
     convAvatarContainer: { position: 'relative', marginRight: 14 },

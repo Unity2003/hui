@@ -84,6 +84,26 @@ async function initDatabase() {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       UNIQUE(user_id, video_id)
     );
+
+    CREATE TABLE IF NOT EXISTS conversations (
+      id TEXT PRIMARY KEY,
+      user1_id TEXT NOT NULL,
+      user2_id TEXT NOT NULL,
+      last_message TEXT DEFAULT '',
+      last_message_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(user1_id, user2_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS messages (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL,
+      sender_id TEXT NOT NULL,
+      text TEXT NOT NULL,
+      read INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+    );
   `);
 
   // Create indexes
@@ -96,6 +116,10 @@ async function initDatabase() {
     'CREATE INDEX IF NOT EXISTS idx_follows_follower ON follows(follower_id)',
     'CREATE INDEX IF NOT EXISTS idx_follows_following ON follows(following_id)',
     'CREATE INDEX IF NOT EXISTS idx_bookmarks_user ON bookmarks(user_id)',
+    'CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id)',
+    'CREATE INDEX IF NOT EXISTS idx_messages_date ON messages(created_at DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_conv_user1 ON conversations(user1_id)',
+    'CREATE INDEX IF NOT EXISTS idx_conv_user2 ON conversations(user2_id)',
   ];
   for (const idx of indexes) {
     await db.execute(idx);

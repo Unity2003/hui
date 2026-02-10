@@ -6,6 +6,7 @@ const { initDatabase } = require('./database');
 const createAuthRoutes = require('./routes/auth');
 const createVideoRoutes = require('./routes/videos');
 const createUserRoutes = require('./routes/users');
+const createMessageRoutes = require('./routes/messages');
 const { isR2Configured } = require('./storage');
 
 // ═══════════════════════════════════════════
@@ -31,6 +32,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/api/auth', createAuthRoutes());
 app.use('/api/videos', createVideoRoutes());
 app.use('/api/users', createUserRoutes());
+app.use('/api/messages', createMessageRoutes());
 
 // ─── Health check ────────────────────────
 app.get('/api/health', async (req, res) => {
