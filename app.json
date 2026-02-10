@@ -38,7 +38,8 @@
           "microphonePermission": "Allow TikTok Clone to access your microphone."
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-font"
     ],
     "extra": {
       "eas": {
