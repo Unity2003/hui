@@ -22,6 +22,25 @@ function createUserRoutes() {
         }
     });
 
+    // GET /api/users/search?q=query
+    router.get('/search', authOptional, async (req, res) => {
+        try {
+            const db = getDb();
+            const q = req.query.q || '';
+            if (!q.trim()) return res.json({ users: [] });
+
+            const result = await db.execute({
+                sql: `SELECT id, username, display_name, avatar, bio, verified, followers_count 
+                      FROM users WHERE username LIKE ? OR display_name LIKE ? LIMIT 20`,
+                args: [`%${q}%`, `%${q}%`],
+            });
+            res.json({ users: result.rows.map(u => ({ ...u, verified: !!u.verified })) });
+        } catch (err) {
+            console.error('Search error:', err);
+            res.status(500).json({ error: 'حدث خطأ في البحث' });
+        }
+    });
+
     // GET /api/users/:username
     router.get('/:username', authOptional, async (req, res) => {
         try {
